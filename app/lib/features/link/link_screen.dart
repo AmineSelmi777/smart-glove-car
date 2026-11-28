@@ -30,6 +30,10 @@ class LinkScreen extends StatelessWidget {
                   key: ValueKey('${link.mode}:${link.host}:${link.port}:${link.secure}'),
                   link: link,
                 ),
+                if (link.mode == LinkMode.gateway && (link.authRequired || link.token != null)) ...[
+                  const SizedBox(height: 16),
+                  _AccountPanel(key: ValueKey('${link.token != null}:${link.setupNeeded}'), link: link),
+                ],
                 const SizedBox(height: 16),
                 _DevicesPanel(link: link),
                 const SizedBox(height: 16),
@@ -159,6 +163,106 @@ class _ConnectionPanelState extends State<_ConnectionPanel> {
             ),
           ] else
             Text('Simulated glove and car, no server needed.', style: tt.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountPanel extends StatefulWidget {
+  const _AccountPanel({super.key, required this.link});
+  final LinkController link;
+
+  @override
+  State<_AccountPanel> createState() => _AccountPanelState();
+}
+
+class _AccountPanelState extends State<_AccountPanel> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit({required bool create}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final link = widget.link;
+    final err = create
+        ? await link.createOrganizer(_email.text, _password.text)
+        : await link.signIn(_email.text, _password.text);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = err;
+      if (err == null) _password.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final link = widget.link;
+    final tt = Theme.of(context).textTheme;
+    if (link.token != null) {
+      return Panel(
+        title: 'Account',
+        child: Row(
+          children: [
+            Expanded(child: Text('Signed in as ${link.userEmail ?? 'organizer'}', style: tt.bodyMedium)),
+            OutlinedButton.icon(
+              onPressed: link.signOut,
+              icon: const Icon(Icons.logout),
+              label: const Text('Sign out'),
+            ),
+          ],
+        ),
+      );
+    }
+    final create = link.setupNeeded;
+    return Panel(
+      title: create ? 'Create the organizer account' : 'Organizer login',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            create
+                ? 'This gateway has no account yet. The first one becomes the organizer (password: 8 characters or more).'
+                : 'This gateway asks for a login before it shows the glove and the car.',
+            style: tt.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            decoration: const InputDecoration(labelText: 'Email'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            decoration: const InputDecoration(labelText: 'Password'),
+            onSubmitted: (_) => _busy ? null : _submit(create: create),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: tt.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+          ],
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _busy ? null : () => _submit(create: create),
+            icon: Icon(create ? Icons.person_add_alt_1 : Icons.login),
+            label: Text(create ? 'Create account' : 'Sign in'),
+          ),
         ],
       ),
     );

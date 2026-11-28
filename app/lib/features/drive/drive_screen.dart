@@ -7,7 +7,6 @@ import '../../core/battery.dart';
 import '../../core/drive_math.dart';
 import '../../core/theme/axis_colors.dart';
 import '../../core/widgets/panel.dart';
-import '../../data/gateway.dart';
 import '../../state/drive_controller.dart';
 import '../../state/link_controller.dart';
 import '../../state/settings_controller.dart';
